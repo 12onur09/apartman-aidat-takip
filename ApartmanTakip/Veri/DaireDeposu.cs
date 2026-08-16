@@ -130,6 +130,50 @@ public static class DaireDeposu
         return okuyucu.Read() ? SatiriDaireyeCevir(okuyucu) : null;
     }
 
+    /// <summary>
+    /// Verilen daire numarası başka bir daire tarafından kullanılıyor mu?
+    /// </summary>
+    /// <param name="daireNo">Kontrol edilecek kapı numarası.</param>
+    /// <param name="haricId">
+    /// Kontrol dışı bırakılacak daire Id'si. Düzenleme sırasında dairenin
+    /// kendi numarasıyla çakışmasını önlemek için kullanılır.
+    /// Yeni kayıt için 0 geçilir (hiçbir kaydın Id'si 0 değildir).
+    /// </param>
+    public static bool DaireNoKullanimda(string daireNo, int haricId = 0)
+    {
+        using var baglanti = Veritabani.BaglantiAc();
+        using var komut = baglanti.CreateCommand();
+
+        // COUNT(*) yerine EXISTS de kullanılabilirdi ama tek satırlık bir
+        // tabloda fark etmez; COUNT daha okunaklı.
+        //
+        // Id <> $haricId  -> "şu kayıt hariç". SQL'de <> ile != aynı şeydir;
+        // <> standart olan, != çoğu motorda ek olarak desteklenen biçim.
+        komut.CommandText = """
+            SELECT COUNT(*)
+            FROM Daireler
+            WHERE DaireNo = $daireNo COLLATE NOCASE
+              AND Id <> $haricId;
+            """;
+        // COLLATE NOCASE -> büyük/küçük harf duyarsız karşılaştır.
+        // "a/3" ile "A/3" aynı daire sayılsın, kullanıcı ikisini birden
+        // ekleyemesin. (MSSQL'de varsayılan karşılaştırma zaten genelde
+        // duyarsızdır; SQLite'ta ise varsayılan DUYARLIDIR, açıkça
+        // belirtmen gerekir. Dikkat edilmesi gereken bir fark.)
+        //
+        // NOT: SQLite'ın NOCASE'i sadece ASCII harfleri kapsar; Türkçe'ye
+        // özgü İ/ı gibi harflerde beklendiği gibi çalışmaz. Daire numaraları
+        // için sorun değil, ama isim aramasında bunu aklında tut.
+
+        komut.Parameters.AddWithValue("$daireNo", daireNo.Trim());
+        komut.Parameters.AddWithValue("$haricId", haricId);
+
+        // COUNT(*) her zaman tek satır tek sütun döndürür -> ExecuteScalar.
+        // Yine Convert.ToInt32 kullanıyoruz: SQLite sayıyı long olarak verir,
+        // doğrudan (int) cast'i unboxing hatası fırlatır.
+        return Convert.ToInt32(komut.ExecuteScalar()!) > 0;
+    }
+
     // ------------------------------------------------------------------
     //  YAZMA
     // ------------------------------------------------------------------
