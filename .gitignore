@@ -1,0 +1,79 @@
+# ============================================================================
+#  .gitignore  —  Git'in TAKİP ETMEYECEĞİ dosyalar
+# ============================================================================
+#
+#  Temel kural: "üretilebilen hiçbir şeyi depoya koyma."
+#  Kaynak koddan yeniden üretilebiliyorsa (derleme çıktısı, indirilen paket,
+#  editör ayarı) buraya yazılır. Sebepleri:
+#    • Depo şişmez — derleme çıktıları megabaytlarca yer kaplar.
+#    • Çakışma çıkmaz — iki kişi derlerse binlerce "değişmiş dosya" görünür.
+#    • Güvenlik — makineye özel yollar ve gizli anahtarlar sızmaz.
+#
+#  Buradaki her satır bir desen (pattern):
+#    klasor/   -> o isimdeki klasörü ve içindeki her şeyi yok say
+#    *.uzanti  -> o uzantıya sahip tüm dosyaları yok say
+#    !dosya    -> ünlem = "bunu yine de TAKİP ET" (üstteki kuralı deler)
+# ============================================================================
+
+# ---- .NET derleme çıktıları -------------------------------------------------
+# bin/ = derlenmiş .exe ve .dll dosyaları
+# obj/ = ara derleme dosyaları (.obj gibi düşün, C'deki gibi)
+# Bunlar "dotnet build" ile saniyeler içinde yeniden üretilir.
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+build/
+publish/
+
+# ---- Visual Studio / VS Code / Rider kişisel ayarları -----------------------
+# Bunlar SENİN makinene özel: hangi dosya açıktı, pencere nerede duruyordu.
+# Başkasının deposuna girmesinin anlamı yok.
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+.idea/
+
+# ---- NuGet paketleri --------------------------------------------------------
+# Paketler .csproj dosyasında adı ve sürümüyle yazılı. "dotnet restore"
+# çalıştıran herkes aynılarını indirir — depoya koymaya gerek yok.
+packages/
+*.nupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ---- Veritabanı dosyaları ---------------------------------------------------
+# ★ ÖNEMLİ: aidat.db babanın GERÇEK verisini içerecek — daire sahiplerinin
+# adları, telefonları, ödeme geçmişi. Bunun herkese açık bir GitHub deposunda
+# işi yok. Zaten uygulama veritabanını Belgeler klasöründe oluşturuyor
+# (bkz. Veri/Veritabani.cs), yani buraya düşmemeli. Yine de kazara bir kopya
+# proje klasörüne düşerse diye güvenlik ağı olarak yazıyoruz.
+#
+# Genel kural: kişisel veri ve gizli bilgi ASLA depoya girmez. Bir kez
+# gönderdikten sonra silsen bile Git geçmişinde durmaya devam eder.
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ---- İşletim sistemi çöpleri ------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ---- Loglar ve geçici dosyalar ----------------------------------------------
+*.log
+*.tmp
+*.bak
