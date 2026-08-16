@@ -295,15 +295,11 @@ public class AnaForm : Form
             Name = "SahipAdi",
             HeaderText = "Ev Sahibi",
             DataPropertyName = nameof(Daire.SahipAdi),
-            FillWeight = 130
-        });
-
-        _tablo.Columns.Add(new DataGridViewTextBoxColumn
-        {
-            Name = "OturanAdi",
-            HeaderText = "Oturan",
-            DataPropertyName = nameof(Daire.OturanAdi),
-            FillWeight = 130
+            // FillWeight, sütunların kalan genişliği hangi oranda
+            // paylaşacağını belirler. Piksel değil, ORAN. "Oturan" sütunu
+            // kaldırıldığı için onun payını buraya ekledik; isim en uzun
+            // metin olduğu için en geniş sütun olması doğru.
+            FillWeight = 200
         });
 
         _tablo.Columns.Add(new DataGridViewTextBoxColumn
@@ -571,7 +567,6 @@ public class AnaForm : Form
             DaireNo    = secili.DaireNo,
             KatNo      = secili.KatNo,
             SahipAdi   = secili.SahipAdi,
-            OturanAdi  = secili.OturanAdi,
             Telefon    = secili.Telefon,
             AylikAidat = secili.AylikAidat,
             Aktif      = secili.Aktif

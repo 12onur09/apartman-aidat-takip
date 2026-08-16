@@ -446,7 +446,6 @@ CREATE TABLE IF NOT EXISTS Daireler (
     DaireNo     TEXT    NOT NULL UNIQUE,
     KatNo       INTEGER NOT NULL DEFAULT 0,
     SahipAdi    TEXT    NOT NULL DEFAULT '',
-    OturanAdi   TEXT    NOT NULL DEFAULT '',
     Telefon     TEXT    NOT NULL DEFAULT '',
     AylikAidat  REAL    NOT NULL DEFAULT 0,
     Aktif       INTEGER NOT NULL DEFAULT 1
@@ -738,6 +737,130 @@ Kodun kendisi "ne" yaptığını zaten söylüyor; commit mesajı
 Bizim ilk commit'te tasarım kararlarını (tahakkuk tablosu, decimal seçimi)
 mesaja yazmamızın sebebi bu. Altı ay sonra "burada neden decimal
 kullanmışım?" dediğinde cevap `git log`'da duruyor olacak.
+
+---
+
+## Adım 7 — Şema değişikliği ve göçler
+
+Proje ilerlerken "Oturan" (kiracı) alanını kaldırmaya karar verdik. Basit
+görünen bu istek, gerçek bir yazılım probleminin kapısını açıyor.
+
+### Problem: `IF NOT EXISTS` iki dünya yaratır
+
+Şema kodumuzda `CREATE TABLE IF NOT EXISTS` yazıyor. Yani **tablo zaten
+varsa SQLite hiçbir şey yapmaz** — sen DDL'i değiştirsen bile.
+
+Sonuç iki farklı dünya:
+
+| Kim | Ne alır |
+|---|---|
+| Uygulamayı **ilk kez** açan | Yeni, doğru şema |
+| Zaten veritabanı **olan** | Eski şema — değişiklikten habersiz |
+
+İkincisi babanın bilgisayarı olacak. Program eski sütunları arayıp
+bulamayınca ya çöker ya da yanlış veri okur.
+
+> Bu, "bende çalışıyordu" cümlesinin en sık sebeplerinden biridir. Senin
+> makinende veritabanını silip baştan oluşturursun, sorun görünmez —
+> kullanıcıda patlar.
+
+### Çözüm: göç (migration)
+
+"Veritabanı şu anda hangi hâlde?" diye bakıp eksik değişiklikleri uygulamak.
+
+```csharp
+private static void GocleriUygula(SqliteConnection baglanti)
+{
+    if (SutunVarMi(baglanti, "Daireler", "OturanAdi"))
+    {
+        using var komut = baglanti.CreateCommand();
+        komut.CommandText = "ALTER TABLE Daireler DROP COLUMN OturanAdi;";
+        komut.ExecuteNonQuery();
+    }
+}
+```
+
+Göç kodunun uyması gereken iki kural:
+
+1. **Idempotent olmalı** — iki kez çalışsa da sonuç aynı olmalı. Uygulama
+   her açılışta bu metodu çağırıyor; `if (SutunVarMi(...))` kontrolü bunu
+   sağlıyor.
+2. **Veri kaybetmemeli** — sadece gerçekten gereksiz olanı silmeli.
+
+Büyük projelerde bu işi Entity Framework Migrations veya FluentMigrator
+gibi araçlar yapar: her değişikliğe sıra numarası verir, hangisinin
+uygulandığını ayrı bir tabloda tutarlar. Bizim ölçeğimizde elle yazılmış
+birkaç kontrol yeterli — ama fikir birebir aynı.
+
+### `PRAGMA table_info` ve bir istisna
+
+```csharp
+komut.CommandText = $"PRAGMA table_info({tablo});";
+```
+
+MSSQL'deki `SELECT * FROM INFORMATION_SCHEMA.COLUMNS` karşılığı.
+
+Burada metin birleştirme yapıyoruz — az önce "asla yapma" dediğimiz şeyi.
+Sebep: **PRAGMA komutlarında parametre kullanılamaz.** Peki injection riski?
+
+Yok. Çünkü `tablo` değişkeni kullanıcıdan gelmiyor; bu dosyanın içinde
+sabit yazılı (`"Daireler"`). Kural şudur:
+
+> Tehlikeli olan metin birleştirmenin kendisi değil,
+> **kullanıcı verisini** birleştirmektir.
+
+### `ALTER TABLE` — MSSQL'den en büyük fark
+
+MSSQL'de `ALTER TABLE` çok yeteneklidir. SQLite'ta oldukça kısıtlıdır:
+
+| İşlem | MSSQL | SQLite |
+|---|---|---|
+| Sütun ekle | ✅ | ✅ |
+| Sütun sil | ✅ | ✅ (3.35+, 2021) |
+| Sütun yeniden adlandır | ✅ | ✅ (3.25+) |
+| **Sütun tipi değiştir** | ✅ | ❌ |
+| **Kısıt ekle/kaldır** | ✅ | ❌ |
+
+Desteklenmeyen işlemler için klasik çözüm dörtlüsü:
+
+```
+1. Yeni şemayla geçici tablo oluştur
+2. INSERT INTO yeni SELECT ... FROM eski
+3. DROP TABLE eski
+4. ALTER TABLE yeni RENAME TO eski
+```
+
+### Sıra numarası tuzağı — bu değişiklikte yaşandı
+
+Veri okuma kodumuz sütunlara **sıra numarasıyla** erişiyor:
+
+```csharp
+SahipAdi   = okuyucu.GetString(3),
+OturanAdi  = okuyucu.GetString(4),   // ← bu satır silindi
+Telefon    = okuyucu.GetString(5),   // ← artık 4 olmalı
+AylikAidat = ...GetDouble(6),        // ← artık 5 olmalı
+Aktif      = ...GetInt32(7) == 1     // ← artık 6 olmalı
+```
+
+`SELECT`'ten bir sütun çıkardığında **sonraki bütün numaralar kayar.**
+Güncellemeyi unutursan program **hata vermez** — telefonu aidat sanıp
+sessizce yanlış veri okur veya tip uyuşmazlığında çöker.
+
+Bu yüzden `DaireDeposu.cs` içinde sütun numaralarının hemen üstünde bir
+uyarı yorumu duruyor. Alternatifi `okuyucu.GetOrdinal("Telefon")` ile
+sütunu **adından** bulmaktır: biraz daha yavaş ama kaymaya bağışık.
+
+### Ders: alan eklemek ucuz değildir
+
+Kullanılmayan bir alan zararsız sanılır ama değildir:
+
+- Her ekranda yer kaplar
+- Her formda "bunu doldurmalı mıyım?" diye düşündürür
+- Her sorguda taşınır
+- Ve kaldırmak, yukarıdaki bütün işi gerektirir
+
+**İhtiyaç netleşmeden alan ekleme.** Sonradan eklemek, sonradan
+çıkarmaktan her zaman kolaydır.
 
 ---
 

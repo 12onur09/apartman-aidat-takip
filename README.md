@@ -13,7 +13,7 @@ Tek kullanıcı, tek bilgisayar, kurulum gerektirmeyen yerel veritabanı.
 
 ## Ne işe yarıyor
 
-- Daire kayıtları (kapı no, kat, sahibi, oturanı, telefon, aylık aidat)
+- Daire kayıtları (kapı no, kat, ev sahibi, telefon, aylık aidat)
 - Aylık aidat tahakkuku — her daireye o ayın borcunu çıkarma
 - Ödeme kaydı — kısmi ödeme ve geçmiş aya sayma desteğiyle
 - Borç takibi — kim, hangi ay, ne kadar borçlu
@@ -89,6 +89,8 @@ Geliştirme aşamasında. Tamamlananlar:
 - [x] Veritabanı şeması (Daireler, Tahakkuklar, Odemeler, Giderler)
 - [x] Model sınıfları
 - [x] Daire veri erişim katmanı
+- [x] Daire listesi ekranı + ekleme/düzenleme diyaloğu
+- [x] Şema göçü (migration) altyapısı
 - [ ] Tahakkuk / Ödeme / Gider veri erişim katmanları
-- [ ] Arayüz ekranları
-- [ ] Raporlar
+- [ ] Aylık aidat çıkarma ekranı
+- [ ] Borç listesi ve kasa raporu

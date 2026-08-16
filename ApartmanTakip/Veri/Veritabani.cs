@@ -199,6 +199,14 @@ public static class Veritabani
     public static void Hazirla()
     {
         using var baglanti = BaglantiAc();
+
+        TablolariOlustur(baglanti);
+        GocleriUygula(baglanti);
+    }
+
+    /// <summary>Tablolar ve indeksler yoksa oluşturur.</summary>
+    private static void TablolariOlustur(SqliteConnection baglanti)
+    {
         using var komut = baglanti.CreateCommand();
 
         // Aşağıdaki  """  ile başlayan yapıya "raw string literal" denir.
@@ -214,7 +222,6 @@ public static class Veritabani
                 DaireNo     TEXT    NOT NULL UNIQUE,
                 KatNo       INTEGER NOT NULL DEFAULT 0,
                 SahipAdi    TEXT    NOT NULL DEFAULT '',
-                OturanAdi   TEXT    NOT NULL DEFAULT '',
                 Telefon     TEXT    NOT NULL DEFAULT '',
                 AylikAidat  REAL    NOT NULL DEFAULT 0,
                 Aktif       INTEGER NOT NULL DEFAULT 1
@@ -319,7 +326,103 @@ public static class Veritabani
     }
 
     // ------------------------------------------------------------------
-    //  4) TİP DÖNÜŞÜM YARDIMCILARI
+    //  4) GÖÇLER (migrations) — mevcut veritabanını yeni şemaya uydurma
+    // ------------------------------------------------------------------
+    //
+    //  PROBLEM NEDİR?
+    //  Yukarıdaki CREATE TABLE komutlarında "IF NOT EXISTS" yazıyor. Yani
+    //  tablo zaten varsa SQLite hiçbir şey yapmaz — DDL'i değiştirsen bile.
+    //
+    //  Dolayısıyla şemayı değiştirdiğinde iki farklı dünya oluşur:
+    //    • Uygulamayı İLK KEZ açan biri  -> yeni, doğru şemayı alır.
+    //    • Zaten veritabanı olan biri    -> eski şemayla kalır.
+    //
+    //  İkincisi babanın bilgisayarı olacak. Program eski sütunları arayıp
+    //  bulamayınca ya çöker ya da yanlış veri okur.
+    //
+    //  ÇÖZÜM: GÖÇ (migration)
+    //  "Veritabanı şu anda hangi hâlde?" diye bakıp eksik değişiklikleri
+    //  uygulamak. Bu yüzden göç kodları şu iki kurala uymak ZORUNDADIR:
+    //
+    //    1) IDEMPOTENT olmalı: iki kez çalışsa da sonuç aynı olmalı.
+    //       (Uygulama her açılışta bu metodu çağırıyor.)
+    //    2) VERİ KAYBETMEMELİ: sadece gerçekten gereksiz olanı silmeli.
+    //
+    //  Büyük projelerde bu işi Entity Framework Migrations veya FluentMigrator
+    //  gibi araçlar yapar; her değişikliğe sıra numarası verip hangisinin
+    //  uygulandığını ayrı bir tabloda tutarlar. Bizim ölçeğimizde elle
+    //  yazılmış birkaç kontrol fazlasıyla yeterli — ama fikir aynı.
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Eski sürümlerden kalma veritabanlarını güncel şemaya uydurur.
+    /// Her açılışta çalışır; yapılacak bir şey yoksa hiçbir şey yapmaz.
+    /// </summary>
+    private static void GocleriUygula(SqliteConnection baglanti)
+    {
+        // ---- Göç 1: "OturanAdi" sütununun kaldırılması ----
+        //
+        // Bu sütun projenin ilk gününde eklenmişti (kiracı adı). Sonra
+        // takibin ev sahibi üzerinden yürüteceğine karar verildi ve
+        // kaldırıldı. Ama o arada uygulamayı açmış olan makinelerde sütun
+        // hâlâ duruyor.
+        //
+        // ALTER TABLE ... DROP COLUMN, SQLite 3.35 (2021) ile geldi.
+        // Kullandığımız Microsoft.Data.Sqlite paketi çok daha yeni bir
+        // SQLite sürümü taşıdığı için sorun yok.
+        //
+        // MSSQL FARKI: MSSQL'de ALTER TABLE çok yetenekliyken SQLite'ta
+        // oldukça kısıtlıdır. Sütun tipi değiştirme, kısıt ekleme/kaldırma
+        // gibi işlemler doğrudan yapılamaz; klasik çözüm "yeni tabloyu
+        // oluştur, veriyi kopyala, eskisini sil, yenisini yeniden adlandır"
+        // dörtlüsüdür. Neyse ki sütun EKLEME ve SİLME destekleniyor.
+        if (SutunVarMi(baglanti, "Daireler", "OturanAdi"))
+        {
+            using var komut = baglanti.CreateCommand();
+            komut.CommandText = "ALTER TABLE Daireler DROP COLUMN OturanAdi;";
+            komut.ExecuteNonQuery();
+        }
+
+        // Yeni göçler buraya eklenir. Silme değil, EKLEME yapan göçler
+        // (yeni sütun, yeni tablo) çok daha güvenlidir — mevcut veriye
+        // dokunmazlar. Silme yapan bir göç yazarken iki kez düşün.
+    }
+
+    /// <summary>Belirtilen tabloda o adda bir sütun var mı?</summary>
+    private static bool SutunVarMi(SqliteConnection baglanti, string tablo, string sutun)
+    {
+        using var komut = baglanti.CreateCommand();
+
+        // PRAGMA table_info(...) -> tablonun sütunlarını satır satır listeler.
+        // MSSQL'deki  SELECT * FROM INFORMATION_SCHEMA.COLUMNS  karşılığı.
+        // Dönen sütunlar: cid | name | type | notnull | dflt_value | pk
+        //
+        // DİKKAT: PRAGMA komutlarında tablo adı PARAMETRE OLARAK verilemez.
+        //   komut.CommandText = "PRAGMA table_info($tablo)";   // ✗ çalışmaz
+        // Bu yüzden burada metni birleştirmek zorundayız. Peki SQL injection
+        // riski? Yok — çünkü tablo adı kullanıcıdan gelmiyor, bu dosyanın
+        // içinde sabit yazılı ("Daireler"). Kural şu: tehlikeli olan metin
+        // birleştirmenin kendisi değil, KULLANICI VERİSİNİ birleştirmektir.
+        komut.CommandText = $"PRAGMA table_info({tablo});";
+
+        using var okuyucu = komut.ExecuteReader();
+        while (okuyucu.Read())
+        {
+            // Sütun adı 1 numaralı alanda ("name").
+            // StringComparison.OrdinalIgnoreCase -> büyük/küçük harf duyarsız,
+            // kültürden bağımsız karşılaştırma. Kültüre duyarlı karşılaştırma
+            // kullanırsak Türkçe'nin meşhur "I/ı" sorununa yakalanırız:
+            // Türkçe kültürde "ID".ToLower() -> "ıd" olur ve eşleşme kaçar.
+            // Teknik isimleri karşılaştırırken hep Ordinal kullanılır.
+            if (string.Equals(okuyucu.GetString(1), sutun, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    //  5) TİP DÖNÜŞÜM YARDIMCILARI
     // ------------------------------------------------------------------
     //  SQLite ile C# arasında birebir karşılığı olmayan üç tip var:
     //  para (decimal), tarih (DateTime) ve mantıksal (bool).

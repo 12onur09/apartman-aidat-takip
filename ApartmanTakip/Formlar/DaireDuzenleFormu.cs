@@ -38,7 +38,6 @@ public class DaireDuzenleFormu : Form
     private readonly TextBox _txtDaireNo = new();
     private readonly NumericUpDown _numKat = new();
     private readonly TextBox _txtSahip = new();
-    private readonly TextBox _txtOturan = new();
     private readonly TextBox _txtTelefon = new();
     private readonly NumericUpDown _numAidat = new();
     private readonly CheckBox _chkAktif = new();
@@ -65,7 +64,7 @@ public class DaireDuzenleFormu : Form
         Text = _yeniKayit ? "Yeni Daire" : $"Daire Düzenle — {_daire.DaireNo}";
         Font = new Font("Segoe UI", 10F);
         Width = 480;
-        Height = 470;
+        Height = 420;   // "Oturan" satırı kalkınca pencere de kısaldı
 
         // FormBorderStyle.FixedDialog -> kullanıcı pencereyi
         // boyutlandıramasın. Diyaloglarda standart davranış: içerik sabit,
@@ -86,7 +85,7 @@ public class DaireDuzenleFormu : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 8,
+            RowCount = 7,
             Padding = new Padding(18)
         };
         // Sol sütun sabit genişlikte, sağ sütun kalanı kapsın.
@@ -116,7 +115,6 @@ public class DaireDuzenleFormu : Form
 
         _txtDaireNo.MaxLength = 20;
         _txtSahip.MaxLength = 100;
-        _txtOturan.MaxLength = 100;
         _txtTelefon.MaxLength = 25;
 
         _chkAktif.Text = "Daire aktif (listede görünsün)";
@@ -126,10 +124,9 @@ public class DaireDuzenleFormu : Form
         SatirEkle(duzen, 0, "Daire No *", _txtDaireNo);
         SatirEkle(duzen, 1, "Kat", _numKat);
         SatirEkle(duzen, 2, "Ev Sahibi", _txtSahip);
-        SatirEkle(duzen, 3, "Oturan", _txtOturan);
-        SatirEkle(duzen, 4, "Telefon", _txtTelefon);
-        SatirEkle(duzen, 5, "Aylık Aidat (TL)", _numAidat);
-        SatirEkle(duzen, 6, "", _chkAktif);
+        SatirEkle(duzen, 3, "Telefon", _txtTelefon);
+        SatirEkle(duzen, 4, "Aylık Aidat (TL)", _numAidat);
+        SatirEkle(duzen, 5, "", _chkAktif);
 
         // ---- Butonlar ----
         _btnKaydet.Text = "Kaydet";
@@ -175,7 +172,7 @@ public class DaireDuzenleFormu : Form
         butonlar.Controls.Add(_btnKaydet);
         butonlar.Controls.Add(_btnIptal);
 
-        duzen.Controls.Add(butonlar, 1, 7);
+        duzen.Controls.Add(butonlar, 1, 6);
 
         Controls.Add(duzen);
 
@@ -226,7 +223,6 @@ public class DaireDuzenleFormu : Form
     {
         _txtDaireNo.Text = _daire.DaireNo;
         _txtSahip.Text = _daire.SahipAdi;
-        _txtOturan.Text = _daire.OturanAdi;
         _txtTelefon.Text = _daire.Telefon;
         _chkAktif.Checked = _daire.Aktif;
 
@@ -336,7 +332,6 @@ public class DaireDuzenleFormu : Form
         _daire.DaireNo    = daireNo;
         _daire.KatNo      = (int)_numKat.Value;      // decimal -> int, açık cast şart
         _daire.SahipAdi   = _txtSahip.Text.Trim();
-        _daire.OturanAdi  = _txtOturan.Text.Trim();
         _daire.Telefon    = _txtTelefon.Text.Trim();
         _daire.AylikAidat = _numAidat.Value;         // ikisi de decimal, cast gerekmez
         _daire.Aktif      = _chkAktif.Checked;

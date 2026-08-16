@@ -87,14 +87,17 @@ public class Daire
     /// <summary>Dairenin bulunduğu kat. Zemin kat için 0, bodrum için negatif.</summary>
     public int KatNo { get; set; }
 
-    /// <summary>Tapu sahibinin adı soyadı.</summary>
+    /// <summary>Daire sahibinin adı soyadı. Aidattan sorumlu kişi.</summary>
+    // Not: Başlangıçta bir de "OturanAdi" (kiracı) alanı vardı, sonra
+    // kaldırıldı. Bu apartmanda takip ev sahibi üzerinden yürüyor; kiracı
+    // bilgisini ayrıca tutmak, doldurulmayan ve kimsenin bakmadığı boş bir
+    // sütun anlamına geliyordu.
+    //
+    // Genel ilke: kullanılmayan alan zararsız değildir. Her ekranda yer
+    // kaplar, her formda doldurulması gerekir mi diye düşündürür, her
+    // sorguda taşınır. İhtiyaç netleşmeden alan eklememek daha iyidir —
+    // sonradan eklemek, sonradan çıkarmaktan her zaman kolaydır.
     public string SahipAdi { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Dairede fiilen oturan kişi (kiracı). Sahibi oturuyorsa boş bırakılabilir.
-    /// Aidatı genelde oturan öder, o yüzden ayrı tutuyoruz.
-    /// </summary>
-    public string OturanAdi { get; set; } = string.Empty;
 
     /// <summary>İletişim telefonu. Borç hatırlatması için lazım olacak.</summary>
     public string Telefon { get; set; } = string.Empty;
@@ -138,17 +141,16 @@ public class Daire
     // içindeki ifade metnin içine gömülür. C'deki printf("%s - %d", a, b)
     // yerine doğrudan $"{a} - {b}" yazıyorsun; hem daha okunaklı hem de
     // format belirteci (%s/%d) yanlış yazma riski yok.
-    public string Etiket => $"Daire {DaireNo} — {GorunenAd}";
-
-    /// <summary>
-    /// Ekranda gösterilecek kişi adı: kiracı varsa kiracı, yoksa ev sahibi.
-    /// </summary>
-    // "??" operatörüne "null-coalescing" denir: soldaki null ise sağdakini ver.
-    // Burada null yerine "boşluk" kontrolü yaptığımız için IsNullOrWhiteSpace
-    // kullanıyoruz — bu metot hem null'ı, hem "", hem de "   " (sadece boşluk)
-    // durumunu tek seferde yakalar.
-    public string GorunenAd =>
-        string.IsNullOrWhiteSpace(OturanAdi) ? SahipAdi : OturanAdi;
-    //  Yukarıdaki  kosul ? aDegeri : bDegeri  yapısı "ternary operator".
+    // Adı girilmemişse "Daire 3 — " gibi yarım bir metin çıkmasın diye
+    // bir yedek değer koyuyoruz.
+    //
+    //  kosul ? aDegeri : bDegeri  yapısına "ternary operator" denir.
     //  C ve C++'ta birebir aynı şekilde çalışır, yeni bir şey yok.
+    //
+    //  IsNullOrWhiteSpace, üç durumu tek seferde yakalar: null, "" ve "   "
+    //  (sadece boşluk). Düz  == ""  kontrolü yapsaydık kullanıcının boşluk
+    //  tuşuna basıp geçtiği durumu kaçırırdık.
+    public string Etiket => string.IsNullOrWhiteSpace(SahipAdi)
+        ? $"Daire {DaireNo}"
+        : $"Daire {DaireNo} — {SahipAdi}";
 }

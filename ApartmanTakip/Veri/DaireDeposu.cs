@@ -64,7 +64,7 @@ public static class DaireDeposu
         var filtre = sadeceAktif ? "WHERE Aktif = 1" : "";
 
         komut.CommandText = $"""
-            SELECT Id, DaireNo, KatNo, SahipAdi, OturanAdi, Telefon, AylikAidat, Aktif
+            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif
             FROM Daireler
             {filtre}
             ORDER BY CAST(DaireNo AS INTEGER), DaireNo;
@@ -118,7 +118,7 @@ public static class DaireDeposu
         using var komut = baglanti.CreateCommand();
 
         komut.CommandText = """
-            SELECT Id, DaireNo, KatNo, SahipAdi, OturanAdi, Telefon, AylikAidat, Aktif
+            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif
             FROM Daireler
             WHERE Id = $id;
             """;
@@ -226,8 +226,8 @@ public static class DaireDeposu
         //  MSSQL'de sadece  @  kullanılır. Biz tutarlılık için hep $ kullanıyoruz.
         // ==============================================================
         komut.CommandText = """
-            INSERT INTO Daireler (DaireNo, KatNo, SahipAdi, OturanAdi, Telefon, AylikAidat, Aktif)
-            VALUES ($daireNo, $katNo, $sahipAdi, $oturanAdi, $telefon, $aylikAidat, $aktif);
+            INSERT INTO Daireler (DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif)
+            VALUES ($daireNo, $katNo, $sahipAdi, $telefon, $aylikAidat, $aktif);
 
             SELECT last_insert_rowid();
             """;
@@ -238,7 +238,6 @@ public static class DaireDeposu
         komut.Parameters.AddWithValue("$daireNo",   daire.DaireNo.Trim());
         komut.Parameters.AddWithValue("$katNo",     daire.KatNo);
         komut.Parameters.AddWithValue("$sahipAdi",  daire.SahipAdi.Trim());
-        komut.Parameters.AddWithValue("$oturanAdi", daire.OturanAdi.Trim());
         komut.Parameters.AddWithValue("$telefon",   daire.Telefon.Trim());
         // Para: decimal -> double çevrimi. Veritabani.cs'teki PARA BİRİMİ
         // notunda anlattığım gibi, doğrudan decimal verirsek metin olarak
@@ -281,7 +280,6 @@ public static class DaireDeposu
                 DaireNo    = $daireNo,
                 KatNo      = $katNo,
                 SahipAdi   = $sahipAdi,
-                OturanAdi  = $oturanAdi,
                 Telefon    = $telefon,
                 AylikAidat = $aylikAidat,
                 Aktif      = $aktif
@@ -295,7 +293,6 @@ public static class DaireDeposu
         komut.Parameters.AddWithValue("$daireNo",    daire.DaireNo.Trim());
         komut.Parameters.AddWithValue("$katNo",      daire.KatNo);
         komut.Parameters.AddWithValue("$sahipAdi",   daire.SahipAdi.Trim());
-        komut.Parameters.AddWithValue("$oturanAdi",  daire.OturanAdi.Trim());
         komut.Parameters.AddWithValue("$telefon",    daire.Telefon.Trim());
         komut.Parameters.AddWithValue("$aylikAidat", Veritabani.ParayaSayi(daire.AylikAidat));
         komut.Parameters.AddWithValue("$aktif",      daire.Aktif ? 1 : 0);
@@ -356,7 +353,12 @@ public static class DaireDeposu
         // GetInt32(0), GetString(1) ... içindeki sayılar SÜTUN SIRA NUMARASI.
         // SELECT'te yazdığımız sıraya karşılık gelirler:
         //     0=Id  1=DaireNo  2=KatNo  3=SahipAdi
-        //     4=OturanAdi  5=Telefon  6=AylikAidat  7=Aktif
+        //     4=Telefon  5=AylikAidat  6=Aktif
+        //
+        // ★ CANLI ÖRNEK: "OturanAdi" sütunu kaldırıldığında bu numaraların
+        // hepsi bir kaydı. Aşağıdaki uyarının neden yazıldığını gösteren
+        // gerçek bir durum yaşandı — SELECT'i değiştirip burayı unutsaydık
+        // program hata VERMEZ, telefonu aidat sanıp çökerdi.
         //
         // DİKKAT — bu kırılgan bir bağlantı: SELECT'teki sütun sırasını
         // değiştirirsen buradaki sayıları da değiştirmen gerekir, yoksa
@@ -377,13 +379,12 @@ public static class DaireDeposu
             DaireNo    = okuyucu.GetString(1),
             KatNo      = okuyucu.GetInt32(2),
             SahipAdi   = okuyucu.GetString(3),
-            OturanAdi  = okuyucu.GetString(4),
-            Telefon    = okuyucu.GetString(5),
+            Telefon    = okuyucu.GetString(4),
             // REAL sütunu double olarak okuyup decimal'e çeviriyoruz.
-            AylikAidat = Veritabani.SayiyaPara(okuyucu.GetDouble(6)),
+            AylikAidat = Veritabani.SayiyaPara(okuyucu.GetDouble(5)),
             // INTEGER 0/1 -> bool. SQLite'ta boolean olmadığı için
             // bu çevrimi elle yapıyoruz.
-            Aktif      = okuyucu.GetInt32(7) == 1
+            Aktif      = okuyucu.GetInt32(6) == 1
         };
     }
 }
