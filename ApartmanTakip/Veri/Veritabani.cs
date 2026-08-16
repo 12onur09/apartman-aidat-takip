@@ -116,6 +116,46 @@ public static class Veritabani
     /// <summary>Veritabanı dosyasının tam yolu.</summary>
     public static string DosyaYolu => Path.Combine(Klasor, "aidat.db");
 
+    // ------------------------------------------------------------------
+    //  DAİRE SIRALAMA ÖLÇÜTÜ
+    // ------------------------------------------------------------------
+    //  Daire numarası TEXT bir sütun (çünkü "A/1", "Dükkan 2" gibi
+    //  değerler olabiliyor). Düz metin sıralaması yanlış sonuç verir:
+    //      1, 10, 11, 2, 3     ("10" alfabetik olarak "2"den küçüktür)
+    //
+    //  İlk denememiz  CAST(DaireNo AS INTEGER)  idi. Sayılar düzeldi ama
+    //  yeni bir sorun çıktı: SQLite, sayıyla başlamayan metni sessizce 0
+    //  kabul ediyor. Sonuç:
+    //      A/1, 1, 2, 3, 10    (dükkan en başa geçti)
+    //
+    //  Doğru sıra için üç ölçüt gerekiyor:
+    //    1) Sayıyla başlayanlar önce gelsin      -> GLOB testi
+    //    2) Sayı değerine göre sırala            -> CAST
+    //    3) Eşitlik durumunda alfabetik          -> ham DaireNo
+    //  Sonuç:  1, 2, 3, 10, A/1  ✓
+    //
+    //  GLOB nedir? SQLite'ın desen eşleştirme operatörü. LIKE'a benzer ama
+    //  Unix joker karakterlerini kullanır ve büyük/küçük harf duyarlıdır:
+    //      *        -> herhangi bir karakter dizisi   (LIKE'taki %)
+    //      ?        -> tek karakter                   (LIKE'taki _)
+    //      [0-9]    -> köşeli parantez içi aralık     (LIKE'ta YOK)
+    //  Yani  DaireNo GLOB '[0-9]*'  = "rakamla başlıyor mu?" demek.
+    //  Sonuç 1 (doğru) veya 0 (yanlış) olur; DESC ile 1'ler öne gelir.
+    //
+    //  MSSQL'de GLOB yoktur; oradaki karşılığı  DaireNo LIKE '[0-9]%'  olurdu
+    //  (MSSQL, LIKE içinde köşeli parantez aralığını destekler — SQLite desteklemez).
+    //
+    //  Neden sabit (const) olarak burada duruyor?
+    //  Bu ölçüt dört ayrı sorguda kullanılıyor (daire listesi, tahakkuk
+    //  listesi, ödeme listesi, aylık durum raporu). Dördüne ayrı ayrı
+    //  yazsaydık, bugünkü hatayı dört yerde düzeltmek gerekirdi — ve
+    //  birini unutmak işten bile değildi.
+    // ------------------------------------------------------------------
+
+    /// <summary>Daire numarasını insanların beklediği sırada dizen ORDER BY ifadesi.</summary>
+    public const string DaireSiralamasi =
+        "(DaireNo GLOB '[0-9]*') DESC, CAST(DaireNo AS INTEGER), DaireNo";
+
     /// <summary>ADO.NET bağlantı metni (connection string).</summary>
     // MSSQL'de "Server=.;Database=Aidat;Trusted_Connection=True;" yazardın.
     // SQLite'ta sunucu kavramı olmadığı için sadece dosya yolu yeterli.
@@ -224,6 +264,7 @@ public static class Veritabani
                 SahipAdi    TEXT    NOT NULL DEFAULT '',
                 Telefon     TEXT    NOT NULL DEFAULT '',
                 AylikAidat  REAL    NOT NULL DEFAULT 0,
+                Aciklama    TEXT    NOT NULL DEFAULT '',
                 Aktif       INTEGER NOT NULL DEFAULT 1
             );
             -- CREATE TABLE IF NOT EXISTS  -> MSSQL'deki
@@ -380,6 +421,23 @@ public static class Veritabani
         {
             using var komut = baglanti.CreateCommand();
             komut.CommandText = "ALTER TABLE Daireler DROP COLUMN OturanAdi;";
+            komut.ExecuteNonQuery();
+        }
+
+        // ---- Göç 2: Dairelere "Aciklama" (serbest not) sütunu ----
+        //
+        // Bu göç, birincinin TERSİ yönde: sütun SİLMİYOR, EKLİYOR.
+        // Ekleme yapan göçler çok daha güvenlidir çünkü mevcut veriye
+        // dokunmazlar; eski satırlar varsayılan değeri alır.
+        //
+        // NOT NULL DEFAULT '' -> mevcut satırlarda bu sütun boş metin olur.
+        // DEFAULT vermeseydik SQLite "NOT NULL sütun ekliyorsun ama eski
+        // satırlara ne yazayım?" diye hata verirdi. NOT NULL bir sütunu
+        // sonradan eklerken DEFAULT ZORUNLUDUR.
+        if (!SutunVarMi(baglanti, "Daireler", "Aciklama"))
+        {
+            using var komut = baglanti.CreateCommand();
+            komut.CommandText = "ALTER TABLE Daireler ADD COLUMN Aciklama TEXT NOT NULL DEFAULT '';";
             komut.ExecuteNonQuery();
         }
 

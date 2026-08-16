@@ -64,26 +64,17 @@ public static class DaireDeposu
         var filtre = sadeceAktif ? "WHERE Aktif = 1" : "";
 
         komut.CommandText = $"""
-            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif
+            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aciklama, Aktif
             FROM Daireler
             {filtre}
-            ORDER BY CAST(DaireNo AS INTEGER), DaireNo;
+            ORDER BY {Veritabani.DaireSiralamasi};
             """;
-        // ORDER BY neden bu kadar tuhaf?
-        // DaireNo bir METİN sütunu (çünkü "A/3" gibi değerler olabiliyor).
-        // Metin olarak sıralarsan sonuç şöyle olur:  1, 10, 11, 2, 3
-        // — çünkü alfabetik sıralamada "10" < "2"dir. Baban bunu görünce
-        // haklı olarak "bu ne biçim liste" der.
+        // Sıralama ölçütünün neden bu kadar karmaşık olduğunu ve nasıl
+        // bir hatadan sonra bu hâle geldiğini Veritabani.DaireSiralamasi
+        // tanımının üstünde uzun uzun anlattım — oraya bak.
         //
-        // Çözüm: önce sayıya çevirip ona göre sırala.
-        // SQLite'ta CAST('12' AS INTEGER) -> 12, CAST('A/3' AS INTEGER) -> 0
-        // (sayıyla başlamayan metinler sessizce 0 olur, hata vermez).
-        // İkinci ölçüt olarak ham DaireNo koyduk ki 0'a düşen "A/3", "B/1"
-        // gibi değerler kendi aralarında alfabetik sıralansın.
-        //
-        // MSSQL'de CAST aynı şekilde çalışır ama sayısal olmayan metinde
-        // HATA fırlatır — SQLite ise sessizce 0 döner. Bu, iki motor
-        // arasındaki dikkat edilmesi gereken bir davranış farkı.
+        // Buradaki metin birleştirme güvenlidir: DaireSiralamasi bizim
+        // yazdığımız bir sabit (const), kullanıcıdan gelen bir veri değil.
 
         // ExecuteReader -> satır satır okuma imleci (cursor) döndürür.
         // MSSQL'deki SqlDataReader ile birebir aynı mantık.
@@ -118,7 +109,7 @@ public static class DaireDeposu
         using var komut = baglanti.CreateCommand();
 
         komut.CommandText = """
-            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif
+            SELECT Id, DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aciklama, Aktif
             FROM Daireler
             WHERE Id = $id;
             """;
@@ -226,8 +217,8 @@ public static class DaireDeposu
         //  MSSQL'de sadece  @  kullanılır. Biz tutarlılık için hep $ kullanıyoruz.
         // ==============================================================
         komut.CommandText = """
-            INSERT INTO Daireler (DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aktif)
-            VALUES ($daireNo, $katNo, $sahipAdi, $telefon, $aylikAidat, $aktif);
+            INSERT INTO Daireler (DaireNo, KatNo, SahipAdi, Telefon, AylikAidat, Aciklama, Aktif)
+            VALUES ($daireNo, $katNo, $sahipAdi, $telefon, $aylikAidat, $aciklama, $aktif);
 
             SELECT last_insert_rowid();
             """;
@@ -243,6 +234,7 @@ public static class DaireDeposu
         // notunda anlattığım gibi, doğrudan decimal verirsek metin olarak
         // saklanır ve SUM() bozulur.
         komut.Parameters.AddWithValue("$aylikAidat", Veritabani.ParayaSayi(daire.AylikAidat));
+        komut.Parameters.AddWithValue("$aciklama",   daire.Aciklama.Trim());
         // bool -> INTEGER: SQLite'ta boolean tipi yok, 1/0 yazıyoruz.
         komut.Parameters.AddWithValue("$aktif",      daire.Aktif ? 1 : 0);
 
@@ -282,6 +274,7 @@ public static class DaireDeposu
                 SahipAdi   = $sahipAdi,
                 Telefon    = $telefon,
                 AylikAidat = $aylikAidat,
+                Aciklama   = $aciklama,
                 Aktif      = $aktif
             WHERE Id = $id;
             """;
@@ -295,6 +288,7 @@ public static class DaireDeposu
         komut.Parameters.AddWithValue("$sahipAdi",   daire.SahipAdi.Trim());
         komut.Parameters.AddWithValue("$telefon",    daire.Telefon.Trim());
         komut.Parameters.AddWithValue("$aylikAidat", Veritabani.ParayaSayi(daire.AylikAidat));
+        komut.Parameters.AddWithValue("$aciklama",   daire.Aciklama.Trim());
         komut.Parameters.AddWithValue("$aktif",      daire.Aktif ? 1 : 0);
 
         komut.ExecuteNonQuery();
@@ -353,12 +347,13 @@ public static class DaireDeposu
         // GetInt32(0), GetString(1) ... içindeki sayılar SÜTUN SIRA NUMARASI.
         // SELECT'te yazdığımız sıraya karşılık gelirler:
         //     0=Id  1=DaireNo  2=KatNo  3=SahipAdi
-        //     4=Telefon  5=AylikAidat  6=Aktif
+        //     4=Telefon  5=AylikAidat  6=Aciklama  7=Aktif
         //
-        // ★ CANLI ÖRNEK: "OturanAdi" sütunu kaldırıldığında bu numaraların
-        // hepsi bir kaydı. Aşağıdaki uyarının neden yazıldığını gösteren
-        // gerçek bir durum yaşandı — SELECT'i değiştirip burayı unutsaydık
-        // program hata VERMEZ, telefonu aidat sanıp çökerdi.
+        // ★ CANLI ÖRNEK: bu numaralar iki kez kaydı. Önce "OturanAdi"
+        // kaldırıldığında hepsi bir geri, sonra "Aciklama" eklendiğinde
+        // sondaki bir ileri. Aşağıdaki uyarının neden yazıldığını gösteren
+        // gerçek durumlar — SELECT'i değiştirip burayı unutsaydık program
+        // hata VERMEZ, sessizce yanlış sütunu okurdu.
         //
         // DİKKAT — bu kırılgan bir bağlantı: SELECT'teki sütun sırasını
         // değiştirirsen buradaki sayıları da değiştirmen gerekir, yoksa
@@ -382,9 +377,10 @@ public static class DaireDeposu
             Telefon    = okuyucu.GetString(4),
             // REAL sütunu double olarak okuyup decimal'e çeviriyoruz.
             AylikAidat = Veritabani.SayiyaPara(okuyucu.GetDouble(5)),
+            Aciklama   = okuyucu.GetString(6),
             // INTEGER 0/1 -> bool. SQLite'ta boolean olmadığı için
             // bu çevrimi elle yapıyoruz.
-            Aktif      = okuyucu.GetInt32(6) == 1
+            Aktif      = okuyucu.GetInt32(7) == 1
         };
     }
 }

@@ -40,6 +40,7 @@ public class DaireDuzenleFormu : Form
     private readonly TextBox _txtSahip = new();
     private readonly TextBox _txtTelefon = new();
     private readonly NumericUpDown _numAidat = new();
+    private readonly TextBox _txtAciklama = new();
     private readonly CheckBox _chkAktif = new();
     private readonly Button _btnKaydet = new();
     private readonly Button _btnIptal = new();
@@ -64,7 +65,7 @@ public class DaireDuzenleFormu : Form
         Text = _yeniKayit ? "Yeni Daire" : $"Daire Düzenle — {_daire.DaireNo}";
         Font = new Font("Segoe UI", 10F);
         Width = 480;
-        Height = 420;   // "Oturan" satırı kalkınca pencere de kısaldı
+        Height = 520;
 
         // FormBorderStyle.FixedDialog -> kullanıcı pencereyi
         // boyutlandıramasın. Diyaloglarda standart davranış: içerik sabit,
@@ -85,12 +86,18 @@ public class DaireDuzenleFormu : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 7,
+            RowCount = 8,
             Padding = new Padding(18)
         };
         // Sol sütun sabit genişlikte, sağ sütun kalanı kapsın.
         duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        // Her satır içeriği kadar yer kaplasın. Stil tanımlamazsak
+        // TableLayoutPanel satırları eşit bölmeye çalışır ve tek satırlık
+        // bir metin kutusu gereksiz yere uzar.
+        for (int i = 0; i < duzen.RowCount; i++)
+            duzen.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         // ---- Sayısal kontrollerin sınırları ----
         //
@@ -117,6 +124,18 @@ public class DaireDuzenleFormu : Form
         _txtSahip.MaxLength = 100;
         _txtTelefon.MaxLength = 25;
 
+        // ---- Serbest not alanı ----
+        // Multiline = true -> birden fazla satır yazılabilir.
+        // ScrollBars.Vertical -> uzun notlarda kaydırma çubuğu çıksın.
+        // WordWrap varsayılan olarak açık: satır sonuna gelince alt satıra geçer.
+        _txtAciklama.Multiline = true;
+        _txtAciklama.ScrollBars = ScrollBars.Vertical;
+        _txtAciklama.Height = 70;
+        _txtAciklama.MaxLength = 500;
+        // PlaceholderText -> kutu boşken içinde soluk görünen ipucu metni.
+        // Ayrı bir etiket koymaya gerek kalmadan ne yazılacağını anlatır.
+        _txtAciklama.PlaceholderText = "Örn: Dükkan. Sahibi yurt dışında, oğlu ilgileniyor.";
+
         _chkAktif.Text = "Daire aktif (listede görünsün)";
         _chkAktif.AutoSize = true;
 
@@ -126,7 +145,8 @@ public class DaireDuzenleFormu : Form
         SatirEkle(duzen, 2, "Ev Sahibi", _txtSahip);
         SatirEkle(duzen, 3, "Telefon", _txtTelefon);
         SatirEkle(duzen, 4, "Aylık Aidat (TL)", _numAidat);
-        SatirEkle(duzen, 5, "", _chkAktif);
+        SatirEkle(duzen, 5, "Açıklama / Not", _txtAciklama, sabitYukseklik: true);
+        SatirEkle(duzen, 6, "", _chkAktif);
 
         // ---- Butonlar ----
         _btnKaydet.Text = "Kaydet";
@@ -172,7 +192,7 @@ public class DaireDuzenleFormu : Form
         butonlar.Controls.Add(_btnKaydet);
         butonlar.Controls.Add(_btnIptal);
 
-        duzen.Controls.Add(butonlar, 1, 6);
+        duzen.Controls.Add(butonlar, 1, 7);
 
         Controls.Add(duzen);
 
@@ -192,7 +212,12 @@ public class DaireDuzenleFormu : Form
 
     /// <summary>Tabloya "etiket + kontrol" ikilisinden oluşan bir satır ekler.</summary>
     // 7 satırın hepsinde aynı 6 satırlık kodu tekrarlamamak için yazıldı.
-    private static void SatirEkle(TableLayoutPanel tablo, int satir, string etiket, Control kontrol)
+    /// <param name="sabitYukseklik">
+    /// true ise kontrolün kendi Height değeri korunur (çok satırlı metin
+    /// kutusu gibi). false ise kontrol hücreyi doldurur.
+    /// </param>
+    private static void SatirEkle(TableLayoutPanel tablo, int satir, string etiket,
+                                  Control kontrol, bool sabitYukseklik = false)
     {
         // Etiket boş geçilirse (onay kutusu satırı gibi) sadece kontrolü
         // koyuyoruz ama yine de sol hücreyi boş bir Label ile dolduruyoruz.
@@ -205,7 +230,23 @@ public class DaireDuzenleFormu : Form
             Margin = new Padding(0, 10, 8, 10)
         };
 
-        kontrol.Dock = DockStyle.Fill;
+        if (sabitYukseklik)
+        {
+            // Anchor Left|Right -> genişlikte esne, YÜKSEKLİKTE esneme.
+            // Dock.Fill kullansaydık kontrol hücreyi tamamen doldurur,
+            // biz de yüksekliği kontrol edemezdik.
+            //
+            // Anchor ile Dock arasındaki fark: Dock "kenara yapış ve doldur",
+            // Anchor ise "kap büyürken şu kenarlara olan mesafeni koru".
+            // İki kenara birden (Left+Right) tutturursan kontrol yatayda
+            // esner; sadece Left'e tutturursan sabit genişlikte kalır.
+            kontrol.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        }
+        else
+        {
+            kontrol.Dock = DockStyle.Fill;
+        }
+
         kontrol.Margin = new Padding(0, 6, 0, 6);
 
         tablo.Controls.Add(lbl, 0, satir);
@@ -224,6 +265,7 @@ public class DaireDuzenleFormu : Form
         _txtDaireNo.Text = _daire.DaireNo;
         _txtSahip.Text = _daire.SahipAdi;
         _txtTelefon.Text = _daire.Telefon;
+        _txtAciklama.Text = _daire.Aciklama;
         _chkAktif.Checked = _daire.Aktif;
 
         // Math.Clamp -> değeri alt ve üst sınır arasına sıkıştırır.
@@ -333,6 +375,7 @@ public class DaireDuzenleFormu : Form
         _daire.KatNo      = (int)_numKat.Value;      // decimal -> int, açık cast şart
         _daire.SahipAdi   = _txtSahip.Text.Trim();
         _daire.Telefon    = _txtTelefon.Text.Trim();
+        _daire.Aciklama   = _txtAciklama.Text.Trim();
         _daire.AylikAidat = _numAidat.Value;         // ikisi de decimal, cast gerekmez
         _daire.Aktif      = _chkAktif.Checked;
 

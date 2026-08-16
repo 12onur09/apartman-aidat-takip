@@ -112,6 +112,20 @@ public class Daire
     public decimal AylikAidat { get; set; }
 
     /// <summary>
+    /// Daire hakkında serbest not. Örn: "Dükkan, aidatı yarım ödüyor",
+    /// "Sahibi yurt dışında, oğlu ilgileniyor".
+    /// </summary>
+    // Bu alan hiçbir hesaba girmez, hiçbir kural işletmez — sadece
+    // hatırlatma içindir. Böyle alanlara "serbest metin" (free text) denir.
+    //
+    // Bilinçli bir tercih: baban bir daireyle ilgili bir şey hatırlamak
+    // istediğinde onu yazacak bir yer bulamazsa, o bilgi bir kâğıda ya da
+    // aklında kalır — yani kaybolur. Yapılandırılmış alan açmak (örneğin
+    // "DukkanMi" diye bir bool) her ihtiyacı öngörmeyi gerektirir;
+    // öngöremezsin. Serbest not bu boşluğu doldurur.
+    public string Aciklama { get; set; } = string.Empty;
+
+    /// <summary>
     /// Daire hâlâ takipte mi? Boş/kapalı daireleri silmek yerine pasife
     /// çekeriz ki geçmiş ödeme kayıtları kaybolmasın.
     /// </summary>
