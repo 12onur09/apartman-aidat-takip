@@ -6,6 +6,10 @@ Tek kullanıcı, tek bilgisayar, kurulum gerektirmeyen yerel veritabanı.
 > Bu proje aynı zamanda bir **C# öğrenme projesidir**. Kaynak dosyalardaki
 > yorum satırları, her kavramı C / C++ ve MSSQL karşılıklarıyla karşılaştırarak
 > anlatır. Kodu baştan sona okuyarak takip edebilirsin.
+>
+> **→ [DERSLER.md](DERSLER.md)** — projenin sıfırdan nasıl kurulduğunun adım
+> adım anlatımı, alınan her kararın gerekçesi ve C↔C# / MSSQL↔SQLite
+> karşılaştırma tabloları.
 
 ## Ne işe yarıyor
 
